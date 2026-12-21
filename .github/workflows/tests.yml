@@ -1,0 +1,32 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run build:demo
+      - run: |
+          test -f dist/index.html
+          if find dist -name '*.php' -o -name '*.sqlite' | grep .; then exit 1; fi
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure PHP and SQLite
+        run: |
+          if ! php -r "exit(extension_loaded('pdo_sqlite') ? 0 : 1);"; then
+            sudo apt-get update -qq
+            sudo apt-get install -y php-sqlite3
+          fi
+      - run: php -l api/router.php
+      - run: php -l api/seed.php
+      - run: python3 -m unittest discover -s tests -p 'test_*.py' -v
